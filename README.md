@@ -49,7 +49,7 @@ python -m pip install 'git+https://github.com/facebookresearch/detectron2.git'  
 
 cd playground/transformers && pip install -e . && cd ../../
 
-cd ops && sh make.sh && cd ../../../../
+(cd ops && sh -e compile.sh)
 ```
 
 ## Train
@@ -106,7 +106,7 @@ bash shell/oisa_1b_stage3.sh
 python merge_lora.py work_dirs/oisa_1b_stage3_sft_video_audio work_dirs/oisa_1b_stage3_sft_video_audio_merged
 
 # SFT: stage3
-bash shell/oisa_1b_stage3.sh
+bash shell/oisa_1b_stage4.sh
 python merge_lora.py work_dirs/oisa_1b_stage4_sft_omniavs work_dirs/oisa_1b_stage4_sft_omniavs_merged
 ```
 
