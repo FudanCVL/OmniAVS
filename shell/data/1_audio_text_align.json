@@ -11,7 +11,7 @@
     "annotation": "playground/data/auto_acd/auto_acd_audioset_train_1695912.jsonl",
     "data_augment": false,
     "repeat_time": 1,
-    "length": 1695912
+    "length": 1695906
   },
   "clotho_aqa_train_6085": {
     "root": "playground/data/clotho_aqa/audio_files",
@@ -25,14 +25,14 @@
     "annotation": "playground/data/wavcaps/wavcaps_train_108317.jsonl",
     "data_augment": false,
     "repeat_time": 1,
-    "length": 108317
+    "length": 108311
   },
   "musiccaps_train_4753": {
     "root": "playground/data/musiccaps/metadata/wav",
     "annotation": "playground/data/musiccaps/musiccaps_train_4753.jsonl",
     "data_augment": false,
     "repeat_time": 1,
-    "length": 4753
+    "length": 4751
   },
   "vocalsound_train_15531": {
     "root": "playground/data/vocalsound/audio_16k",

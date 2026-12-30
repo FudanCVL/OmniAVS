@@ -401,15 +401,7 @@ class OmniAVSDataset(torch.utils.data.Dataset):
             null_flag = True
             mask_list = [np.zeros((height, width), dtype=np.uint8)] * frame_num
         else:
-            object_mask_list = []
-            for i in range(len(obj_id)):
-                try:
-                    mask_dict = video_info["mask_dict"].get(int(obj_id[i]), video_info["mask_dict"][str(obj_id[0])])
-                except:
-                    continue
-                
-                object_mask_list.append(mask_dict)
-            
+            object_mask_list = [video_info["mask_dict"][str(oid)] for oid in obj_id]
             mask_list = []
             for frame_idx in range(frame_num):
                 frame_masks = [obj_masks[frame_idx] for obj_masks in object_mask_list]
@@ -606,7 +598,8 @@ def evaluate_chat_model():
                         else:
                             continue
                             
-                    _, chunk_mask = model.chat_omniavs_new(
+                    # Keep the final chunk's response for explanation scoring.
+                    pred, chunk_mask = model.chat_omniavs_new(
                         tokenizer=tokenizer,
                         pixel_values=chunk_pixels,
                         audio_inputs=audio_inputs[0],
@@ -617,16 +610,17 @@ def evaluate_chat_model():
                         num_image_token=chunk_tokens,
                         num_patches_list=chunk_patches
                     )
-                    if chunk_mask is not None:
-                        pred_masks.append(chunk_mask)
+                    pred_masks.append((len(chunk_flags), chunk_mask))
 
-                # Combine results
-                pred = _ # Skip text output
-                try:
-                    pred_mask = torch.cat(pred_masks, dim=1) if all(m is not None for m in pred_masks) else None
-                except:
-                    pred_mask = None
-            
+                # A chunk without a SEG token has an empty mask for each of its frames.
+                template = next((mask for _, mask in pred_masks if mask is not None), None)
+                pred_mask = None
+                if template is not None:
+                    pred_mask = torch.cat([
+                        mask if mask is not None else template.new_zeros((1, n, *template.shape[2:]))
+                        for n, mask in pred_masks
+                    ], dim=1)
+
             print(pred, "++++++++", expls[0])
 
             answers = [pred]
@@ -654,65 +648,52 @@ def evaluate_chat_model():
 
         metric_dict = defaultdict(list)
         exp_metric_dict = defaultdict(dict)
-        try:
-            for i, output in enumerate(tqdm(outputs)):
-                exp_id = output['exp_id']
-                video_name = output['video_name']
-                if output['expl'] is not None and output['expl'] != '':
-                    answer = output['answer']
-                    import re
-                    match = re.search(r'Explanation:\s*(.*)', answer)
-                    if match:
-                        pred_expl = match.group(1)
-                    if answer.startswith("Sure it is"):
-                        pred_expl = answer.split("Explanation:")[1].strip()
-                    
-                    bleu_score = BLEU(output['expl'], pred_expl)
-                    metric_dict['bleu'].append(bleu_score)
-                    exp_metric_dict[video_name+'_'+str(exp_id)]['bleu'] = bleu_score
-                    
-                    meteor_score = METEOR(output['expl'], pred_expl)
-                    metric_dict['meteor'].append(meteor_score)
-                    exp_metric_dict[video_name+'_'+str(exp_id)]['meteor'] = meteor_score
-                
-                pred_mask = output['pred_mask']
+        for output in tqdm(outputs):
+            exp_id = output['exp_id']
+            video_name = output['video_name']
+            if output['expl'] is not None and output['expl'] != '':
+                pred_expl = output['answer'].partition('Explanation:')[2].strip()
+                bleu_score = BLEU(output['expl'], pred_expl) if pred_expl else 0.0
+                metric_dict['bleu'].append(bleu_score)
+                exp_metric_dict[video_name+'_'+str(exp_id)]['bleu'] = bleu_score
 
-                t, h, w = output['hw']
-                gt_mask = output['gt_mask']
-                if pred_mask is not None:
-                    pred_mask = torch.tensor(output['pred_mask'] > 0.).float()[0]
-                    pred_mask = torch.nn.functional.interpolate(pred_mask.unsqueeze(1), size=(h, w), mode='bilinear', align_corners=False)
-                    pred_mask = pred_mask[:, 0] > 0.
-                else:
-                    pred_mask = torch.zeros((t, h, w))
-                split = output['split']
-                
-                assert gt_mask is not None
-                masks = torch.from_numpy(np.stack(gt_mask, axis=0)) > 0.
-                pred_mask = pred_mask.unsqueeze(1)
-                masks = masks.unsqueeze(1)
-                
-                if masks.sum() == 0:
-                    if pred_mask.sum() == 0:
-                        j = torch.tensor(1.0)
-                        f = 1.0
-                    else:
-                        j = torch.tensor(0.0)
-                        f = 0.0
-                else:
-                    j = mask_iou(pred_mask.float(), masks.float())
-                    f = db_eval_boundary(np.array(pred_mask.cpu()[:, 0]).astype(np.uint8), np.array(masks.cpu())[:, 0].astype(np.uint8)).mean()
-                
-                metric_dict['j'].append(j.cpu())
-                metric_dict['f'].append(f)
-                exp_metric_dict[video_name+'_'+str(exp_id)  ]['j'] = j.cpu().item()
-                exp_metric_dict[video_name+'_'+str(exp_id)]['f'] = f
-                exp_metric_dict[video_name+'_'+str(exp_id)]['j&f'] = 0.5 * (j.cpu().item() + f)
-                
-                
+                meteor_score = METEOR(output['expl'], pred_expl) if pred_expl else 0.0
+                metric_dict['meteor'].append(meteor_score)
+                exp_metric_dict[video_name+'_'+str(exp_id)]['meteor'] = meteor_score
 
-        except Exception as e:
-            print(f"Error during evaluation on rank {torch.distributed.get_rank()}: {e}")
+            pred_mask = output['pred_mask']
+
+            t, h, w = output['hw']
+            gt_mask = output['gt_mask']
+            if pred_mask is not None:
+                pred_mask = torch.tensor(output['pred_mask'] > 0.).float()[0]
+                pred_mask = torch.nn.functional.interpolate(pred_mask.unsqueeze(1), size=(h, w), mode='bilinear', align_corners=False)
+                pred_mask = pred_mask[:, 0] > 0.
+            else:
+                pred_mask = torch.zeros((t, h, w))
+            split = output['split']
+
+            assert gt_mask is not None
+            masks = torch.from_numpy(np.stack(gt_mask, axis=0)) > 0.
+            pred_mask = pred_mask.unsqueeze(1)
+            masks = masks.unsqueeze(1)
+
+            if masks.sum() == 0:
+                if pred_mask.sum() == 0:
+                    j = torch.tensor(1.0)
+                    f = 1.0
+                else:
+                    j = torch.tensor(0.0)
+                    f = 0.0
+            else:
+                j = mask_iou(pred_mask.float(), masks.float())
+                f = db_eval_boundary(np.array(pred_mask.cpu()[:, 0]).astype(np.uint8), np.array(masks.cpu())[:, 0].astype(np.uint8)).mean()
+
+            metric_dict['j'].append(j.cpu())
+            metric_dict['f'].append(f)
+            exp_metric_dict[video_name+'_'+str(exp_id)]['j'] = j.cpu().item()
+            exp_metric_dict[video_name+'_'+str(exp_id)]['f'] = f
+            exp_metric_dict[video_name+'_'+str(exp_id)]['j&f'] = 0.5 * (j.cpu().item() + f)
 
         world_size = torch.distributed.get_world_size()
         all_metrics = [None for _ in range(world_size)]

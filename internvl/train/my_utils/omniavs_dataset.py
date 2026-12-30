@@ -280,8 +280,6 @@ class OmniAVSDataset(RVOSDataset):
                 answer = random.choice(answer_list_with_expl).format(expression=expr, explanation=expl)
         data['conversations'][1]['value'] = answer
     
-        # sample frame
-        video_duration = video_info['duration']
         # Sample frames uniformly, always including first and last frames
         selected_indices = sample_frames(frame_num, self.num_frames, strategy='uniform')
         selected_indices = sorted(selected_indices)
