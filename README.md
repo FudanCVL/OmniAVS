@@ -25,16 +25,16 @@
 
 <strong>TL;DR:</strong> OmniAVS aims to segment objects in audiovisual videos based on multimodal referring expressions that flexibly combine text, speech, sound, and visual cues, requiring deep understanding and reasoning about audiovisual content.
 
-# News
+### News
 
 - **20250928** | Code and dataset are released.
 - **20250627** | OmniAVS is accepted by ICCV 2025! 🌺🏄‍♂️🌴
 
-# Dataset Preparation
+### Dataset Preparation
 
 Download OmniAVS from [huggingface 🤗](https://huggingface.co/datasets/FudanCVL/OmniAVS/tree/main).
 
-# Environment Setup
+### Environment Setup
 
 ```shell
 git clone https://github.com/FudanCVL/OmniAVS.git
@@ -52,7 +52,7 @@ cd playground/transformers && pip install -e . && cd ../../
 cd ops && sh make.sh && cd ../../../../
 ```
 
-# Train
+### Train
 
 We use other datasets to pretrain and SFT our model. You should place all the datasets in `playground/data`. The directory structure of `playground/data` is as follows:
 
@@ -110,12 +110,12 @@ bash shell/oisa_1b_stage3.sh
 python merge_lora.py work_dirs/oisa_1b_stage4_sft_omniavs work_dirs/oisa_1b_stage4_sft_omniavs_merged
 ```
 
-# Test
+### Test
 ```
 torchrun --nproc_per_node=8 evaluate.py --checkpoint FudanCVL/OISA-1B-OmniAVS --datasets all --out-dir output
 ```
 
-# Acknowledgements
+### Acknowledgements
 
 We would like to express our gratitude to the following projects that have contributed to our work:
 
@@ -124,11 +124,11 @@ We would like to express our gratitude to the following projects that have contr
 
 We also thank all the annotators who contributed to the creation of our dataset and the reviewers for their valuable feedback.
 
-# License
+### License
 
 OmniAVS is licensed under a CC BY-NC-SA 4.0 License. The data of OmniAVS is released for non-commercial research purpose only. Since OmniAVS incorporates partial videos from previous datasets (eg, Ref-AVS, VGGSound, TVQA, AVSBench), users must also comply with the licenses of those original datasets.
 
-# Citation
+### Citation
 If you find our paper and dataset useful for your research, please generously cite our paper.
 
 ```
